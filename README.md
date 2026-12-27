@@ -1,6 +1,13 @@
-# Project Zero — Alpha 0.2
+# Project Zero — Alpha 0.3
 
-A Three.js browser prototype: a futuristic arena with a movable player drone and interactive floating targets.
+A Three.js browser prototype with a movable player drone and interactive floating targets.
+
+## Controls
+
+- Desktop: WASD or arrow keys to move.
+- Mobile: use the on-screen directional pad.
+- Tap or click the floating blue targets to score points.
+- Mobile landscape layout: rotate the device horizontally for a wider play area and compact controls.
 
 ## Run locally
 
@@ -16,17 +23,3 @@ npm run build
 ```
 
 The production files are generated in `dist/`.
-
-## Controls
-
-- Desktop: WASD or arrow keys to move.
-- Mobile: use the on-screen directional pad.
-- Tap or click the floating blue targets to score points.
-
-## Current scope
-
-- Responsive 3D arena
-- Player drone movement with camera follow
-- Desktop keyboard and mobile touch controls
-- Floating target selection and score counter
-- No accounts, weapons, combat, or online multiplayer
