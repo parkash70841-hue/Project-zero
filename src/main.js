@@ -29,7 +29,7 @@ hud.className = 'hud';
 hud.innerHTML = `
   <h1>PROJECT ZERO</h1>
   <div id="score">SCORE: 0</div>
-  <p>ALPHA 0.2 · MOVEMENT UPDATE</p>
+  <p>ALPHA 0.3 · LANDSCAPE UPDATE</p>
 `;
 app.appendChild(hud);
 
@@ -40,7 +40,7 @@ app.appendChild(status);
 
 const help = document.createElement('div');
 help.className = 'help';
-help.textContent = 'Move with WASD / arrow keys · Tap or click blue targets';
+help.textContent = 'Move with WASD / arrows · Tap or click blue targets';
 app.appendChild(help);
 
 // Lighting
@@ -65,12 +65,10 @@ floor.position.z = -8;
 floor.receiveShadow = true;
 scene.add(floor);
 
-// Grid lines
 const grid = new THREE.GridHelper(36, 36, 0x167da0, 0x2a4053);
 grid.position.set(0, 0.025, -8);
 scene.add(grid);
 
-// Arena boundary walls and columns
 const wallMaterial = new THREE.MeshStandardMaterial({
   color: 0x34475a, metalness: 0.48, roughness: 0.58
 });
@@ -89,12 +87,9 @@ addBox(1, 6, 38, 18, 3, -8);
 addBox(36, 6, 1, 0, 3, -27);
 
 for (const x of [-12, 12]) {
-  for (const z of [-4, -13, -22]) {
-    addBox(1.5, 5.5, 1.5, x, 2.75, z);
-  }
+  for (const z of [-4, -13, -22]) addBox(1.5, 5.5, 1.5, x, 2.75, z);
 }
 
-// Decorative light strips
 const stripMaterial = new THREE.MeshBasicMaterial({ color: 0x1bbde8 });
 for (const x of [-17.45, 17.45]) {
   for (const z of [-4, -12, -20]) {
@@ -143,7 +138,6 @@ window.addEventListener('keydown', (event) => {
     keys.add(key);
   }
 });
-
 window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
 window.addEventListener('blur', () => {
   keys.clear();
@@ -179,7 +173,7 @@ controls.querySelectorAll('.move-btn').forEach((button) => {
   button.addEventListener('lostpointercapture', release);
 });
 
-// Interactive floating targets (abstract game objects)
+// Floating abstract targets
 const targets = [];
 const targetGeometry = new THREE.IcosahedronGeometry(0.62, 1);
 
@@ -191,7 +185,6 @@ function spawnTarget(x, y, z) {
     metalness: 0.35,
     roughness: 0.22
   });
-
   const target = new THREE.Mesh(targetGeometry, material);
   target.position.set(x, y, z);
   target.castShadow = true;
@@ -204,7 +197,6 @@ function spawnTarget(x, y, z) {
   );
   ring.rotation.x = Math.PI / 2.5;
   target.add(ring);
-
   scene.add(target);
   targets.push(target);
 }
@@ -223,23 +215,19 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-
   raycaster.setFromCamera(pointer, camera);
   const hits = raycaster.intersectObjects(targets, false);
-
   if (!hits.length) return;
 
   const target = hits[0].object;
   scene.remove(target);
   target.geometry.dispose();
   target.material.dispose();
-
   const index = targets.indexOf(target);
   if (index !== -1) targets.splice(index, 1);
 
   score += 10;
   scoreElement.textContent = `SCORE: ${score}`;
-
   spawnTarget(
     (Math.random() - 0.5) * 12,
     1.8 + Math.random() * 2.8,
@@ -258,7 +246,6 @@ function animate() {
 
   let moveX = 0;
   let moveZ = 0;
-
   if (keys.has('a') || keys.has('arrowleft') || directions.left) moveX -= 1;
   if (keys.has('d') || keys.has('arrowright') || directions.right) moveX += 1;
   if (keys.has('w') || keys.has('arrowup') || directions.up) moveZ -= 1;
@@ -278,18 +265,11 @@ function animate() {
   playerCore.position.y = 0.55 + Math.sin(elapsed * 3) * 0.08;
   playerRing.rotation.z += delta * 0.8;
 
-  // Camera follows the player while keeping the arena targets in view.
   const desiredCamera = new THREE.Vector3(
-    player.position.x,
-    5.2,
-    player.position.z + 5
+    player.position.x, 5.2, player.position.z + 5
   );
   camera.position.lerp(desiredCamera, 1 - Math.exp(-4 * delta));
-  camera.lookAt(
-    player.position.x * 0.35,
-    2.2,
-    player.position.z - 9
-  );
+  camera.lookAt(player.position.x * 0.35, 2.2, player.position.z - 9);
 
   for (const target of targets) {
     target.position.y =
@@ -302,10 +282,16 @@ function animate() {
 }
 animate();
 
-// Responsive resizing
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+// Resize correctly after browser resize or device rotation.
+function resizeGame() {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  camera.aspect = width / height;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+}
+window.addEventListener('resize', resizeGame);
+window.addEventListener('orientationchange', () => {
+  setTimeout(resizeGame, 150);
 });
