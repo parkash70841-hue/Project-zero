@@ -29,7 +29,7 @@ hud.className = 'hud';
 hud.innerHTML = `
   <h1>PROJECT ZERO</h1>
   <div id="score">SCORE: 0</div>
-  <p>ALPHA 0.1 · TRAINING ARENA</p>
+  <p>ALPHA 0.2 · MOVEMENT UPDATE</p>
 `;
 app.appendChild(hud);
 
@@ -40,7 +40,7 @@ app.appendChild(status);
 
 const help = document.createElement('div');
 help.className = 'help';
-help.textContent = 'Tap or click the floating blue targets';
+help.textContent = 'Move with WASD / arrow keys · Tap or click blue targets';
 app.appendChild(help);
 
 // Lighting
@@ -105,6 +105,79 @@ for (const x of [-17.45, 17.45]) {
     scene.add(strip);
   }
 }
+
+// Player drone marker
+const player = new THREE.Group();
+player.position.set(0, 0, 8);
+
+const playerCore = new THREE.Mesh(
+  new THREE.SphereGeometry(0.42, 24, 18),
+  new THREE.MeshStandardMaterial({
+    color: 0x8affc1,
+    emissive: 0x087b50,
+    emissiveIntensity: 1.5,
+    metalness: 0.35,
+    roughness: 0.25
+  })
+);
+playerCore.position.y = 0.55;
+player.add(playerCore);
+
+const playerRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.72, 0.045, 8, 40),
+  new THREE.MeshBasicMaterial({ color: 0x6affb5 })
+);
+playerRing.rotation.x = Math.PI / 2;
+playerRing.position.y = 0.12;
+player.add(playerRing);
+scene.add(player);
+
+// Keyboard and mobile movement input
+const keys = new Set();
+const directions = { up: false, down: false, left: false, right: false };
+
+window.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase();
+  if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+    event.preventDefault();
+    keys.add(key);
+  }
+});
+
+window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
+window.addEventListener('blur', () => {
+  keys.clear();
+  Object.keys(directions).forEach((key) => directions[key] = false);
+});
+
+const controls = document.createElement('div');
+controls.className = 'move-controls';
+controls.innerHTML = `
+  <button class="move-btn up" data-dir="up" aria-label="Move forward">▲</button>
+  <button class="move-btn left" data-dir="left" aria-label="Move left">◀</button>
+  <button class="move-btn down" data-dir="down" aria-label="Move backward">▼</button>
+  <button class="move-btn right" data-dir="right" aria-label="Move right">▶</button>
+`;
+app.appendChild(controls);
+
+controls.querySelectorAll('.move-btn').forEach((button) => {
+  const dir = button.dataset.dir;
+  const press = (event) => {
+    event.preventDefault();
+    directions[dir] = true;
+    button.classList.add('pressed');
+    button.setPointerCapture?.(event.pointerId);
+  };
+  const release = (event) => {
+    event.preventDefault();
+    directions[dir] = false;
+    button.classList.remove('pressed');
+  };
+  button.addEventListener('pointerdown', press);
+  button.addEventListener('pointerup', release);
+  button.addEventListener('pointercancel', release);
+  button.addEventListener('lostpointercapture', release);
+});
 
 // Interactive floating targets (abstract game objects)
 const targets = [];
@@ -176,10 +249,47 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
 
 // Animation loop
 const clock = new THREE.Clock();
+const moveSpeed = 7;
 
 function animate() {
   requestAnimationFrame(animate);
-  const elapsed = clock.getElapsedTime();
+  const delta = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.elapsedTime;
+
+  let moveX = 0;
+  let moveZ = 0;
+
+  if (keys.has('a') || keys.has('arrowleft') || directions.left) moveX -= 1;
+  if (keys.has('d') || keys.has('arrowright') || directions.right) moveX += 1;
+  if (keys.has('w') || keys.has('arrowup') || directions.up) moveZ -= 1;
+  if (keys.has('s') || keys.has('arrowdown') || directions.down) moveZ += 1;
+
+  const length = Math.hypot(moveX, moveZ);
+  if (length > 0) {
+    moveX /= length;
+    moveZ /= length;
+    player.position.x += moveX * moveSpeed * delta;
+    player.position.z += moveZ * moveSpeed * delta;
+  }
+
+  player.position.x = THREE.MathUtils.clamp(player.position.x, -15.5, 15.5);
+  player.position.z = THREE.MathUtils.clamp(player.position.z, -24, 11);
+
+  playerCore.position.y = 0.55 + Math.sin(elapsed * 3) * 0.08;
+  playerRing.rotation.z += delta * 0.8;
+
+  // Camera follows the player while keeping the arena targets in view.
+  const desiredCamera = new THREE.Vector3(
+    player.position.x,
+    5.2,
+    player.position.z + 5
+  );
+  camera.position.lerp(desiredCamera, 1 - Math.exp(-4 * delta));
+  camera.lookAt(
+    player.position.x * 0.35,
+    2.2,
+    player.position.z - 9
+  );
 
   for (const target of targets) {
     target.position.y =
